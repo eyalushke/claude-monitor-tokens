@@ -9,7 +9,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TOKEN_COLORS, getModelColor, getModelShortName, MODEL_PRICING, getModelPricingKey } from "@/lib/constants";
-import { formatNumber, supabaseAvailable } from "@/lib/utils";
+import { formatNumber } from "@/lib/utils";
 import { useDateRange } from "@/hooks/use-date-range";
 import type { DailyAggregate } from "@/lib/supabase/types";
 
@@ -109,11 +109,6 @@ export default function TokensPage() {
 
   useEffect(() => {
     async function fetchData() {
-      if (!supabaseAvailable()) {
-        applySampleData();
-        return;
-      }
-
       try {
         const { createBrowserClient } = await import("@/lib/supabase/client");
         const supabase = createBrowserClient();

@@ -2,13 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { resolvePlan, type ResolvedPlan } from "@/lib/constants";
-import { supabaseAvailable } from "@/lib/utils";
 
 // Shared across components so sync_state is queried once per page load
 let detectedPlanPromise: Promise<string | null> | null = null;
 
 async function fetchDetectedPlan(): Promise<string | null> {
-  if (!supabaseAvailable()) return null;
   try {
     const { createBrowserClient } = await import("@/lib/supabase/client");
     const supabase = createBrowserClient();

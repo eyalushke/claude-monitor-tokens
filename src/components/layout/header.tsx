@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/select";
 import { useDateRange, type DateRange } from "@/hooks/use-date-range";
 import { useTheme } from "@/hooks/use-theme";
-import { supabaseAvailable } from "@/lib/utils";
 import { usePlan } from "@/hooks/use-plan";
 
 const pageTitles: Record<string, string> = {
@@ -39,18 +38,19 @@ export function Header() {
   const plan = usePlan();
   const { theme, toggleTheme } = useTheme();
   const [lastSync, setLastSync] = useState<string>("—");
+  const [connectionError, setConnectionError] = useState(false);
 
   useEffect(() => {
     async function loadLastSync() {
-      if (!supabaseAvailable()) return;
       try {
         const { createBrowserClient } = await import("@/lib/supabase/client");
         const supabase = createBrowserClient();
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("sync_state")
           .select("last_sync_at")
           .order("id", { ascending: false })
           .limit(1);
+        setConnectionError(!!error);
         if (data && data.length > 0 && data[0].last_sync_at) {
           setLastSync(
             new Date(data[0].last_sync_at).toLocaleString("en-US", {
@@ -61,7 +61,9 @@ export function Header() {
             })
           );
         }
-      } catch {}
+      } catch {
+        setConnectionError(true);
+      }
     }
     loadLastSync();
   }, []);
@@ -73,9 +75,13 @@ export function Header() {
       {/* Left: page title + last sync */}
       <div className="min-w-0">
         <h1 className="text-base sm:text-lg font-semibold truncate leading-tight">{title}</h1>
-        <p className="text-[10px] text-muted-foreground leading-tight">
-          Last sync: {lastSync}
-        </p>
+        {connectionError ? (
+          <p role="alert" className="text-[10px] font-medium text-amber-600 dark:text-amber-400 leading-tight">
+            Not connected: these are sample numbers, not yours
+          </p>
+        ) : (
+          <p className="text-[10px] text-muted-foreground leading-tight">Last sync: {lastSync}</p>
+        )}
       </div>
 
       {/* Right: controls */}

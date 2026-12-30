@@ -130,14 +130,6 @@ export default function LimitsPage() {
 
   async function loadDays() {
     try {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (!supabaseUrl || !supabaseKey) {
-        setDays(sampleDays);
-        setLoading(false);
-        return;
-      }
-
       const { createBrowserClient } = await import("@/lib/supabase/client");
       const supabase = createBrowserClient();
 
@@ -212,18 +204,6 @@ export default function LimitsPage() {
   async function loadHourlyProjects(date: string) {
     setHourlyLoading(true);
     try {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (!supabaseUrl || !supabaseKey) {
-        setHourlyProjectData(sampleHourlyProjects);
-        setHourlyProjectNames(["eyal-second-brain-llm", "claude-monitor-tokens"]);
-        setHourlySessions(12);
-        setHourlyMessages(450);
-        setHourlyThrottleTimes(["14:54"]);
-        setHourlyLoading(false);
-        return;
-      }
-
       const { createBrowserClient } = await import("@/lib/supabase/client");
       const supabase = createBrowserClient();
 
@@ -337,14 +317,6 @@ export default function LimitsPage() {
     setDetailLoading(true);
 
     try {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (!supabaseUrl || !supabaseKey) {
-        setDayDetail(sampleDetail);
-        setDetailLoading(false);
-        return;
-      }
-
       const { createBrowserClient } = await import("@/lib/supabase/client");
       const supabase = createBrowserClient();
 

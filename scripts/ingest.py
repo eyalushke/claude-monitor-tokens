@@ -31,7 +31,10 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
+# scripts/.env wins if it exists; otherwise the dashboard's own .env.local is used,
+# so a local setup needs one file only.
 load_dotenv(Path(__file__).parent / ".env")
+load_dotenv(Path(__file__).parent.parent / ".env.local")
 
 DRY_RUN = "--dry-run" in sys.argv
 FORCE = "--force" in sys.argv
@@ -496,8 +499,8 @@ def main() -> None:
         log.error(f"Projects directory not found: {PROJECTS_DIR}")
         sys.exit(1)
 
-    supabase_url = os.getenv("SUPABASE_URL")
-    supabase_key = os.getenv("SUPABASE_SERVICE_KEY")
+    supabase_url = os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL")
+    supabase_key = os.getenv("SUPABASE_SERVICE_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
 
     client = None
     last_sync_mtime = None
@@ -505,7 +508,7 @@ def main() -> None:
     # --rebuild-aggregates reads from the DB, so it needs a client even in dry-run mode
     if not DRY_RUN or REBUILD_AGGREGATES:
         if not supabase_url or not supabase_key:
-            log.error("SUPABASE_URL and SUPABASE_SERVICE_KEY must be set in .env")
+            log.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in .env.local")
             sys.exit(1)
 
         from supabase import create_client

@@ -33,7 +33,7 @@ Claude Code Max subscribers get a rolling 5-hour token window. When you exceed i
   Supabase PostgreSQL           (claude_monitor schema, RLS-protected)
          |
          v
-  Next.js Dashboard on Vercel   (dark/light theme, mobile + desktop)
+  Next.js Dashboard             (runs on your own computer, which alone can open it)
 ```
 
 **Key design decision:** No Anthropic API key needed. The dashboard reads JSONL files that Claude Code already saves to `~/.claude/projects/` on your machine. Zero extra token cost.
@@ -45,7 +45,7 @@ Claude Code Max subscribers get a rolling 5-hour token window. When you exceed i
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Recharts |
 | Database | Supabase (PostgreSQL) with dedicated `claude_monitor` schema |
 | Ingestion | Python 3.9+ with supabase-py |
-| Hosting | Vercel |
+| Hosting | None: runs locally with `npm run local` |
 | Auto-sync | macOS LaunchAgent / Windows Task Scheduler / Linux cron |
 
 ## Dashboard Pages
@@ -70,7 +70,6 @@ Claude Code Max subscribers get a rolling 5-hour token window. When you exceed i
 - **Node.js 18+** and **npm**
 - **Python 3.9+**
 - A free **Supabase** account ([supabase.com](https://supabase.com))
-- A free **Vercel** account ([vercel.com](https://vercel.com)) - optional, for hosting
 
 ### Step 1: Clone the Repository
 
@@ -101,7 +100,6 @@ rm .env.local scripts/.env
 1. Go to [supabase.com](https://supabase.com) and create a new project
 2. Note your project URL and keys from **Settings > API > Project API keys**:
    - `Project URL` (e.g., `https://xxxxx.supabase.co`)
-   - `anon/public key` (starts with `eyJ...`)
    - `service_role key` (starts with `eyJ...`) - keep this secret!
 
 ### Step 4: Run Database Migrations
@@ -116,6 +114,7 @@ In your Supabase project, go to **SQL Editor** and run these files **in order**:
 5. supabase/migrations/006_fix_advisor_warnings.sql  -- Resolves Supabase Advisor warnings
 6. supabase/migrations/007_drop_unused_tool_usage.sql -- Drops the unused tool_usage table
 7. supabase/migrations/008_add_plan_to_sync_state.sql -- Stores the auto-detected Claude plan
+8. supabase/migrations/009_close_public_access.sql   -- Only the private key can read the data
 ```
 
 > **Note on numbering:** There is no `003_*.sql`. An early `003` migration created
@@ -134,13 +133,12 @@ cp .env.local.example .env.local
 Edit `.env.local` with your Supabase credentials:
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
+SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key-here
 NEXT_PUBLIC_PLAN_TYPE=max5          # fallback only; or: pro, max20, team_standard, team_premium
-NEXT_PUBLIC_PLAN_TOKEN_LIMIT=88000  # optional override; pro=44000, max5=88000, max20=220000, team_standard=55000, team_premium=88000
+# NEXT_PUBLIC_PLAN_TOKEN_LIMIT=88000  # optional override; see PLAN_LIMITS in src/lib/constants.ts
 NEXT_PUBLIC_PLAN_WINDOW_HOURS=5
-NEXT_PUBLIC_PLAN_MONTHLY_PRICE=     # optional override for the Costs page; defaults per plan
+# NEXT_PUBLIC_PLAN_MONTHLY_PRICE=100  # optional override for the Costs page; defaults per plan
 ```
 
 > **Plan auto-detection:** each sync, `ingest.py` reads your plan (Pro / Max 5x / Max 20x /
@@ -148,35 +146,29 @@ NEXT_PUBLIC_PLAN_MONTHLY_PRICE=     # optional override for the Costs page; defa
 > and stores it on `sync_state`. The dashboard uses it automatically; `NEXT_PUBLIC_PLAN_TYPE` is
 > only a fallback. Prices and token limits are estimates; override them with the env vars above.
 
-### Step 6: Install and Run the Dashboard
+### Step 6: Run It
 
 ```bash
-npm install
-npm run dev
+pip3 install -r scripts/requirements.txt   # first time only
+npm run local
 ```
 
-Visit **http://localhost:3000** to see the dashboard (needs Supabase data after ingestion).
+This collects your latest usage, builds the dashboard and opens **http://localhost:3939**.
+Ctrl+C stops it. Set `PORT` to use another port. For development, use `npm run dev`.
 
-### Step 7: Configure the Ingestion Script
+> **Run it at least every 3 weeks, or keep the files longer.** Claude Code deletes its session
+> files after 30 days by default, and usage that was not collected before that is lost. To keep
+> them longer, set `"cleanupPeriodDays": 90` in `~/.claude/settings.json`.
 
-```bash
-cd scripts
-pip3 install -r requirements.txt
-cp .env.example .env
-```
+### Step 7: Ingestion Settings (Optional)
 
-Edit `scripts/.env`:
-
-```env
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_SERVICE_KEY=your-service-role-key-here
-CLAUDE_DIR=~/.claude
-```
+The ingestion script reads the same `.env.local`. A `scripts/.env` file with `SUPABASE_URL`,
+`SUPABASE_SERVICE_KEY` and `CLAUDE_DIR` is only needed to override it.
 
 ### Step 8: Test the Ingestion (Dry Run)
 
 ```bash
-python3 ingest.py --dry-run
+python3 scripts/ingest.py --dry-run
 ```
 
 This parses all your JSONL files without writing to the database. You should see output like:
@@ -194,14 +186,14 @@ Total output tokens: 11,128,705
 ### Step 9: Run Real Ingestion
 
 ```bash
-python3 ingest.py
+python3 scripts/ingest.py
 ```
 
 This pushes all parsed data to Supabase. Takes about 20-30 seconds for the first full run. Subsequent runs are incremental (only new/modified files).
 
-Now visit **http://localhost:3000** - your dashboard should show real data!
+Now run `npm run local`: your dashboard should show real data!
 
-### Step 10: Set Up Scheduled Auto-Sync
+### Step 10: Set Up Scheduled Auto-Sync (Optional)
 
 The ingestion script needs to run periodically to keep the dashboard up to date. Choose the method for your operating system:
 
@@ -342,22 +334,6 @@ The `Persistent=true` flag ensures the timer fires after sleep/suspend if the in
 
 ---
 
-### Step 11: Deploy to Vercel (Optional)
-
-```bash
-npx vercel link
-npx vercel env add NEXT_PUBLIC_SUPABASE_URL production
-npx vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
-npx vercel env add SUPABASE_SERVICE_ROLE_KEY production
-npx vercel env add NEXT_PUBLIC_PLAN_TYPE production
-npx vercel env add NEXT_PUBLIC_PLAN_TOKEN_LIMIT production
-npx vercel env add NEXT_PUBLIC_PLAN_WINDOW_HOURS production
-npx vercel env add NEXT_PUBLIC_PLAN_MONTHLY_PRICE production   # optional
-npx vercel --prod
-```
-
----
-
 ## Security
 
 | Check | Status |
@@ -365,11 +341,13 @@ npx vercel --prod
 | Hardcoded secrets in source code | None |
 | Secrets in git history | None |
 | `.env` files tracked by git | No - properly gitignored |
-| Service role key exposed to browser | No - server-only with `import "server-only"` guard |
-| Supabase RLS | Enabled on all tables; anon role is read-only |
-| API routes | None exist - no server-side attack surface |
+| Service role key exposed to browser | No - read only by the local server (`src/app/api/data`) |
+| Supabase access | Private key only; the public key and signed-in accounts have none (migration 009) |
+| Who can open the dashboard | Only the computer it runs on: it listens on `localhost` and refuses other hosts and websites |
 
-The `NEXT_PUBLIC_SUPABASE_ANON_KEY` is the only key visible in the browser. It's the publishable/anon key restricted by Row Level Security to SELECT-only queries.
+Do not deploy this dashboard to a public address: it has no sign-in, and it refuses to show data anywhere but on `localhost`.
+
+The service role key opens the whole Supabase project, not only this schema. Keep it in `.env.local` (git-ignored).
 
 ---
 

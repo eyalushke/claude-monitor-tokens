@@ -17,7 +17,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDateRange } from "@/hooks/use-date-range";
 import { TOKEN_COLORS, getModelColor, getModelShortName, estimateCost as estimateCostRaw } from "@/lib/constants";
-import { formatNumber, supabaseAvailable } from "@/lib/utils";
+import { formatNumber } from "@/lib/utils";
 import { usePlan } from "@/hooks/use-plan";
 import type { DailyAggregate } from "@/lib/supabase/types";
 
@@ -73,7 +73,6 @@ export default function OverviewV2Page() {
 
   useEffect(() => {
     async function fetchData() {
-      if (!supabaseAvailable()) { applySampleData(); return; }
       try {
         const { createBrowserClient } = await import("@/lib/supabase/client");
         const supabase = createBrowserClient();
