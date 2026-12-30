@@ -94,16 +94,6 @@ export default function ToolsPage() {
 
   useEffect(() => {
     async function fetchData() {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-      if (!url || !key) {
-        setToolData(SAMPLE_TOOL_DATA);
-        setIsLive(false);
-        setLoading(false);
-        return;
-      }
-
       try {
         const { createBrowserClient } = await import("@/lib/supabase/client");
         const supabase = createBrowserClient();
